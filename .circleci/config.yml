@@ -1,0 +1,74 @@
+version: 2.1
+
+# ---------------------------------------------------------------
+# CI/CD pipeline:
+#   1. build-and-test -> runs on EVERY branch / pull request
+#      Maven build + JUnit tests (results shown in the Tests tab)
+#   2. build-and-push -> runs ONLY on main (after PR is merged)
+#      builds the Docker image, smoke-tests it, pushes it to Docker Hub
+# Required project environment variables (CircleCI > Project Settings):
+#   DOCKERHUB_USERNAME, DOCKERHUB_PASSWORD (Docker Hub access token)
+# ---------------------------------------------------------------
+
+jobs:
+  build-and-test:
+    docker:
+      - image: cimg/openjdk:17.0
+    steps:
+      - checkout
+      - restore_cache:
+          keys:
+            - maven-deps-{{ checksum "pom.xml" }}
+      - run:
+          name: Download Maven dependencies
+          command: mvn -B dependency:go-offline
+      - save_cache:
+          key: maven-deps-{{ checksum "pom.xml" }}
+          paths:
+            - ~/.m2
+      - run:
+          name: Maven build and JUnit tests
+          command: mvn -B verify
+      - store_test_results:
+          path: target/surefire-reports
+      - store_artifacts:
+          path: target/surefire-reports
+      - store_artifacts:
+          path: target/engineering-result-system.jar
+
+  build-and-push:
+    docker:
+      - image: cimg/base:stable
+    environment:
+      IMAGE_NAME: student-management-app
+    steps:
+      - checkout
+      - setup_remote_docker
+      - run:
+          name: Build Docker image
+          command: |
+            docker build -t $DOCKERHUB_USERNAME/$IMAGE_NAME:$CIRCLE_SHA1 \
+                         -t $DOCKERHUB_USERNAME/$IMAGE_NAME:latest .
+      - run:
+          name: Smoke test the container
+          command: |
+            docker run --rm $DOCKERHUB_USERNAME/$IMAGE_NAME:latest | tee report.txt
+            grep -q "SGPA        : 8.65" report.txt
+            grep -q "Result      : PASS" report.txt
+      - run:
+          name: Log in and push to Docker Hub
+          command: |
+            echo "$DOCKERHUB_PASSWORD" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+            docker push $DOCKERHUB_USERNAME/$IMAGE_NAME:$CIRCLE_SHA1
+            docker push $DOCKERHUB_USERNAME/$IMAGE_NAME:latest
+
+workflows:
+  ci-cd-pipeline:
+    jobs:
+      - build-and-test
+      - build-and-push:
+          requires:
+            - build-and-test
+          filters:
+            branches:
+              only: main
