@@ -9,7 +9,7 @@ import java.util.Scanner;
  *
  * <ul>
  *   <li>{@code java -jar engineering-result-system.jar} starts the website on
- *       http://localhost:8080 (set PORT and HOST to change where it listens).</li>
+ *       http://localhost:8090 (set PORT and HOST to change where it listens).</li>
  *   <li>{@code java -jar engineering-result-system.jar --report} prints the sample result report.</li>
  *   <li>{@code java -jar engineering-result-system.jar --interactive} asks for a student's
  *       details and marks in the terminal, then prints their report.</li>
@@ -17,7 +17,7 @@ import java.util.Scanner;
  */
 public final class Main {
 
-    static final int DEFAULT_PORT = 8080;
+    static final int DEFAULT_PORT = 8090;
     static final String DEFAULT_HOST = "127.0.0.1";
 
     private Main() {

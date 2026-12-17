@@ -35,7 +35,7 @@ The application is a Java **website** (plus a console mode) that registers an en
 - PASS / FAIL status
 - Validation: marks outside 0–100, credits outside 1–5, blank names and bad USNs are rejected
 - Printable student result report
-- **Web interface** at http://localhost:8080: add or remove subject rows, calculate the result, edit marks, print the report
+- **Web interface** at http://localhost:8090: add or remove subject rows, calculate the result, edit marks, print the report
 - Console modes: `--report` (sample report) and `--interactive` (type a student in the terminal)
 
 ### Web pages
@@ -158,7 +158,7 @@ java -jar target/engineering-result-system.jar                 # start the websi
 java -jar target/engineering-result-system.jar --report        # print the sample report
 java -jar target/engineering-result-system.jar --interactive   # type a student in the terminal
 ```
-Then open **http://localhost:8080** in a browser. Press Ctrl+C in the terminal to stop the website. To use another port, set the `PORT` environment variable (for example `PORT=9090`).
+Then open **http://localhost:8090** in a browser. Press Ctrl+C in the terminal to stop the website. To use another port, set the `PORT` environment variable (for example `PORT=8095`).
 
 ### Step 2 – Push to GitHub
 If the repository already exists, commit the new Java project on a feature branch and open a Pull Request (see Step 7). For a new repository:
@@ -211,11 +211,11 @@ Then on GitHub: **Compare & pull request** → wait for the CircleCI check ✔ �
 ### Step 8 – Run the Docker image
 ```bash
 docker pull <your-username>/student-management-app:latest
-docker run --rm -p 8080:8080 <your-username>/student-management-app:latest       # website
+docker run --rm -p 8090:8090 <your-username>/student-management-app:latest       # website
 docker run --rm <your-username>/student-management-app:latest --report           # sample report
 docker run --rm -it <your-username>/student-management-app:latest --interactive  # enter a student
 ```
-With the first command running, open **http://localhost:8080**.
+With the first command running, open **http://localhost:8090**.
 
 ---
 
@@ -245,5 +245,5 @@ With the first command running, open **http://localhost:8080**.
 | `denied: requested access to the resource is denied` on push | Check `DOCKERHUB_USERNAME` is exact and the token has Read & Write |
 | `build-and-push` never runs | It only runs on `main`; merge the PR first |
 | Tests fail in CircleCI | Open the Tests tab to see which case failed, fix it, run `mvn verify` locally, push again |
-| Browser can't open http://localhost:8080 from Docker | Run the container with `-p 8080:8080`. Locally, check nothing else is using port 8080, or set `PORT` to another number |
+| Browser can't open http://localhost:8090 from Docker | Run the container with `-p 8090:8090`. Locally, check nothing else is using port 8090, or set `PORT` to another number |
 | Pipeline doesn't trigger | Make sure the project is followed in CircleCI and the config is at `.circleci/config.yml` |
