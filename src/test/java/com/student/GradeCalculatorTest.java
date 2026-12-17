@@ -195,6 +195,34 @@ class GradeCalculatorTest {
     }
 
     @Test
+    @DisplayName("Long subject names keep the report columns aligned")
+    void longSubjectNameAlignment() {
+        Student student = new Student("Rahul Kumar", "4VV24CS101");
+        student.addSubject("DBMS", 91, 4);
+        student.addSubject("Software Engineering", 47, 3);
+        String[] lines = GradeCalculator.generateReport(student).split("\n");
+
+        String header = null;
+        String shortRow = null;
+        String longRow = null;
+        for (String line : lines) {
+            if (line.startsWith("Subject ")) {
+                header = line;
+            } else if (line.startsWith("DBMS ")) {
+                shortRow = line;
+            } else if (line.startsWith("Software Engineering ")) {
+                longRow = line;
+            }
+        }
+        // Every row ends at the same column as the header's "Credits"
+        assertEquals(header.length(), shortRow.length());
+        assertEquals(header.length(), longRow.length());
+        assertTrue(longRow.startsWith("Software Engineering     47"));
+        // The ==== border widens to match the table
+        assertEquals(header.length(), lines[0].length());
+    }
+
+    @Test
     @DisplayName("Interactive mode re-asks for invalid input, then prints the report")
     void interactiveMode() {
         String input = String.join("\n",

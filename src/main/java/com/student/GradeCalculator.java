@@ -26,7 +26,10 @@ public final class GradeCalculator {
     public static final int MAX_MARKS = 100;
     public static final int PASS_MARKS = 40;
 
-    private static final int LINE_WIDTH = 42;
+    /** Minimum width of the Subject column in the report. */
+    private static final int MIN_SUBJECT_COLUMN = 18;
+    /** Combined width of the Marks (6), Grade (8) and Credits (10) columns. */
+    private static final int NUMBER_COLUMNS_WIDTH = 24;
 
     private GradeCalculator() {
     }
@@ -169,21 +172,30 @@ public final class GradeCalculator {
         List<Subject> subjects = student.getSubjects();
         requireSubjects(subjects);
 
-        String doubleLine = "=".repeat(LINE_WIDTH);
-        String singleLine = "-".repeat(LINE_WIDTH);
+        // The Subject column grows to fit the longest subject name, so columns stay aligned.
+        int nameWidth = MIN_SUBJECT_COLUMN;
+        for (Subject subject : subjects) {
+            nameWidth = Math.max(nameWidth, subject.getName().length() + 1);
+        }
+        int lineWidth = nameWidth + NUMBER_COLUMNS_WIDTH;
+        String headerFormat = "%-" + nameWidth + "s%6s%8s%10s%n";
+        String rowFormat = "%-" + nameWidth + "s%6d%8s%10d%n";
+
+        String doubleLine = "=".repeat(lineWidth);
+        String singleLine = "-".repeat(lineWidth);
         StringBuilder report = new StringBuilder();
 
         report.append(doubleLine).append('\n');
-        report.append(center("ENGINEERING STUDENT RESULT SYSTEM")).append('\n');
+        report.append(center("ENGINEERING STUDENT RESULT SYSTEM", lineWidth)).append('\n');
         report.append(doubleLine).append('\n');
         report.append('\n');
         report.append("Name : ").append(student.getName()).append('\n');
         report.append("USN  : ").append(student.getUsn()).append('\n');
         report.append('\n');
-        report.append(String.format(Locale.ROOT, "%-18s%6s%8s%10s%n", "Subject", "Marks", "Grade", "Credits"));
+        report.append(String.format(Locale.ROOT, headerFormat, "Subject", "Marks", "Grade", "Credits"));
         report.append(singleLine).append('\n');
         for (Subject subject : subjects) {
-            report.append(String.format(Locale.ROOT, "%-18s%6d%8s%10d%n",
+            report.append(String.format(Locale.ROOT, rowFormat,
                     subject.getName(), subject.getMarks(), subject.getGrade(), subject.getCredits()));
         }
         report.append(singleLine).append('\n');
@@ -208,8 +220,8 @@ public final class GradeCalculator {
         return BigDecimal.valueOf(value).setScale(2, RoundingMode.HALF_UP).doubleValue();
     }
 
-    private static String center(String text) {
-        int padding = Math.max(0, (LINE_WIDTH - text.length()) / 2);
+    private static String center(String text, int width) {
+        int padding = Math.max(0, (width - text.length()) / 2);
         return " ".repeat(padding) + text;
     }
 }
