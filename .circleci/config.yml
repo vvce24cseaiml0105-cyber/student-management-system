@@ -65,9 +65,29 @@ jobs:
       - run:
           name: Smoke test the container
           command: |
-            docker run --rm $DOCKERHUB_USERNAME/$IMAGE_NAME:latest | tee report.txt
+            IMAGE=$DOCKERHUB_USERNAME/$IMAGE_NAME:latest
+
+            echo "== Console report =="
+            docker run --rm $IMAGE --report | tee report.txt
             grep -q "SGPA        : 8.65" report.txt
             grep -q "Result      : PASS" report.txt
+
+            echo "== Website =="
+            docker run -d --name web $IMAGE
+            # The job talks to a remote Docker engine, so check the site from a
+            # curl container that shares the web container's network.
+            CURL="docker run --rm --network container:web curlimages/curl:8.11.1 -fsS"
+            for i in $(seq 1 30); do
+              $CURL http://localhost:8090/health && break
+              sleep 1
+            done
+            $CURL http://localhost:8090/health | grep -q '"UP"'
+            $CURL http://localhost:8090/ | grep -q "Calculate result"
+            $CURL -d "name=Aviksha&usn=4VV24CI022&subjectName=DevOps&marks=85&credits=3" \
+                  http://localhost:8090/result | tee result.html | grep -q "badge pass"
+            grep -q "<strong>9.00</strong>" result.html
+            echo "Website smoke test passed"
+            docker rm -f web
       - run:
           name: Log in and push to Docker Hub
           command: |

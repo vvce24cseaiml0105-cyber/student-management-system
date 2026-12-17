@@ -69,45 +69,29 @@ public final class GradeCalculator {
     }
 
     public static int getGradePoints(int marks) {
-        switch (getGrade(marks)) {
-            case "O":
-                return 10;
-            case "A+":
-                return 9;
-            case "A":
-                return 8;
-            case "B+":
-                return 7;
-            case "B":
-                return 6;
-            case "C":
-                return 5;
-            case "P":
-                return 4;
-            default:
-                return 0;
-        }
+        return switch (getGrade(marks)) {
+            case "O" -> 10;
+            case "A+" -> 9;
+            case "A" -> 8;
+            case "B+" -> 7;
+            case "B" -> 6;
+            case "C" -> 5;
+            case "P" -> 4;
+            default -> 0;
+        };
     }
 
     public static String getPerformance(int marks) {
-        switch (getGrade(marks)) {
-            case "O":
-                return "Outstanding";
-            case "A+":
-                return "Excellent";
-            case "A":
-                return "Very Good";
-            case "B+":
-                return "Good";
-            case "B":
-                return "Above Average";
-            case "C":
-                return "Average";
-            case "P":
-                return "Pass";
-            default:
-                return "Fail";
-        }
+        return switch (getGrade(marks)) {
+            case "O" -> "Outstanding";
+            case "A+" -> "Excellent";
+            case "A" -> "Very Good";
+            case "B+" -> "Good";
+            case "B" -> "Above Average";
+            case "C" -> "Average";
+            case "P" -> "Pass";
+            default -> "Fail";
+        };
     }
 
     public static int calculateTotal(List<Subject> subjects) {

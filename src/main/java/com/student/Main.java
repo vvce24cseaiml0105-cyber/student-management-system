@@ -1,5 +1,6 @@
 package com.student;
 
+import java.io.IOException;
 import java.io.PrintStream;
 import java.util.Scanner;
 
@@ -7,27 +8,57 @@ import java.util.Scanner;
  * Entry point.
  *
  * <ul>
- *   <li>{@code java -jar engineering-result-system.jar} prints a sample result report.</li>
+ *   <li>{@code java -jar engineering-result-system.jar} starts the website on
+ *       http://localhost:8090 (set PORT and HOST to change where it listens).</li>
+ *   <li>{@code java -jar engineering-result-system.jar --report} prints the sample result report.</li>
  *   <li>{@code java -jar engineering-result-system.jar --interactive} asks for a student's
- *       details and marks, then prints their report.</li>
+ *       details and marks in the terminal, then prints their report.</li>
  * </ul>
  */
 public final class Main {
 
+    static final int DEFAULT_PORT = 8090;
+    static final String DEFAULT_HOST = "127.0.0.1";
+
     private Main() {
     }
 
-    public static void main(String[] args) {
-        boolean interactive = args.length > 0
-                && ("--interactive".equals(args[0]) || "-i".equals(args[0]));
-        if (interactive) {
-            runInteractive(new Scanner(System.in), System.out);
-        } else {
-            System.out.print(GradeCalculator.generateReport(sampleStudent()));
+    public static void main(String[] args) throws IOException {
+        String mode = args.length > 0 ? args[0] : "--web";
+        switch (mode) {
+            case "--web", "-w" -> startWebsite();
+            case "--report", "-r" -> System.out.print(GradeCalculator.generateReport(sampleStudent()));
+            case "--interactive", "-i" -> runInteractive(new Scanner(System.in), System.out);
+            default -> {
+                System.err.println("Unknown option: " + mode);
+                System.err.println("Usage: java -jar engineering-result-system.jar [--web | --report | --interactive]");
+                System.exit(2);
+            }
         }
     }
 
-    /** The sample student shown when the app runs without arguments (and in the Docker smoke test). */
+    private static void startWebsite() throws IOException {
+        String host = envOrDefault("HOST", DEFAULT_HOST);
+        int port;
+        try {
+            port = Integer.parseInt(envOrDefault("PORT", String.valueOf(DEFAULT_PORT)));
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("PORT must be a number: " + System.getenv("PORT"), e);
+        }
+        WebServer server = new WebServer(host, port);
+        server.start();
+        Runtime.getRuntime().addShutdownHook(new Thread(server::stop));
+        String shownHost = "0.0.0.0".equals(host) ? "localhost" : host;
+        System.out.println("Engineering Student Result System is running at http://" + shownHost + ":"
+                + server.getPort() + "  (press Ctrl+C to stop)");
+    }
+
+    private static String envOrDefault(String name, String fallback) {
+        String value = System.getenv(name);
+        return value == null || value.isBlank() ? fallback : value.trim();
+    }
+
+    /** The sample student shown in the console report and pre-filled in the web form. */
     public static Student sampleStudent() {
         Student student = new Student("Aviksha", "4VV24CI022");
         student.addSubject("Mathematics", 92, 4);

@@ -8,16 +8,33 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Scanner;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class GradeCalculatorTest {
+
+    /** Checks that the action is rejected, and for the expected reason. */
+    private static void assertRejected(Executable action, String expectedMessage) {
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class, action);
+        assertTrue(error.getMessage().contains(expectedMessage),
+                () -> "Expected a message containing \"" + expectedMessage + "\" but got: " + error.getMessage());
+    }
+
+    /** Returns the first report line starting with the prefix, failing the test if there is none. */
+    private static String findLine(String[] lines, String prefix) {
+        return Arrays.stream(lines)
+                .filter(line -> line.startsWith(prefix))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Report has no line starting with \"" + prefix + "\""));
+    }
 
     // ---------- Test cases from the project plan ----------
 
@@ -48,13 +65,13 @@ class GradeCalculatorTest {
     @Test
     @DisplayName("Invalid marks: 105 is rejected")
     void invalidMarksRejected() {
-        assertThrows(IllegalArgumentException.class, () -> GradeCalculator.getGrade(105));
+        assertRejected(() -> GradeCalculator.getGrade(105), "Marks must be between 0 and 100: 105");
     }
 
     @Test
     @DisplayName("Negative marks: -5 is rejected")
     void negativeMarksRejected() {
-        assertThrows(IllegalArgumentException.class, () -> GradeCalculator.getGrade(-5));
+        assertRejected(() -> GradeCalculator.getGrade(-5), "Marks must be between 0 and 100: -5");
     }
 
     @Test
@@ -101,7 +118,7 @@ class GradeCalculatorTest {
     @DisplayName("Marks outside 0-100 are rejected when adding a subject")
     @ValueSource(ints = {-1, 101, 105, -5})
     void subjectRejectsInvalidMarks(int marks) {
-        assertThrows(IllegalArgumentException.class, () -> new Subject("DevOps", marks, 3));
+        assertRejected(() -> new Subject("DevOps", marks, 3), "Marks must be between 0 and 100");
     }
 
     // ---------- Totals, pass/fail and validation ----------
@@ -154,28 +171,28 @@ class GradeCalculatorTest {
     @DisplayName("Invalid USNs are rejected")
     @ValueSource(strings = {"", "12345", "4VV24CI02", "4VV24CI0222", "VV24CI0224", "4VV2XCI022"})
     void invalidUsnRejected(String usn) {
-        assertThrows(IllegalArgumentException.class, () -> new Student("Aviksha", usn));
+        assertRejected(() -> new Student("Aviksha", usn), "Invalid USN");
     }
 
     @Test
     @DisplayName("Blank student name is rejected")
     void blankNameRejected() {
-        assertThrows(IllegalArgumentException.class, () -> new Student("  ", "4VV24CI022"));
+        assertRejected(() -> new Student("  ", "4VV24CI022"), "Student name is required");
     }
 
     @ParameterizedTest(name = "{0} credits is rejected")
     @DisplayName("Credits outside 1-5 are rejected")
     @ValueSource(ints = {0, -1, 6})
     void invalidCreditsRejected(int credits) {
-        assertThrows(IllegalArgumentException.class, () -> new Subject("DevOps", 80, credits));
+        assertRejected(() -> new Subject("DevOps", 80, credits), "Credits must be between 1 and 5");
     }
 
     @Test
     @DisplayName("Results cannot be calculated without subjects")
     void noSubjectsRejected() {
         Student student = new Student("Aviksha", "4VV24CI022");
-        assertThrows(IllegalArgumentException.class, () -> GradeCalculator.calculateSgpa(student.getSubjects()));
-        assertThrows(IllegalArgumentException.class, () -> GradeCalculator.generateReport(student));
+        assertRejected(() -> GradeCalculator.calculateSgpa(student.getSubjects()), "At least one subject is required");
+        assertRejected(() -> GradeCalculator.generateReport(student), "At least one subject is required");
     }
 
     // ---------- Report ----------
@@ -202,18 +219,10 @@ class GradeCalculatorTest {
         student.addSubject("Software Engineering", 47, 3);
         String[] lines = GradeCalculator.generateReport(student).split("\n");
 
-        String header = null;
-        String shortRow = null;
-        String longRow = null;
-        for (String line : lines) {
-            if (line.startsWith("Subject ")) {
-                header = line;
-            } else if (line.startsWith("DBMS ")) {
-                shortRow = line;
-            } else if (line.startsWith("Software Engineering ")) {
-                longRow = line;
-            }
-        }
+        String header = findLine(lines, "Subject ");
+        String shortRow = findLine(lines, "DBMS ");
+        String longRow = findLine(lines, "Software Engineering ");
+
         // Every row ends at the same column as the header's "Credits"
         assertEquals(header.length(), shortRow.length());
         assertEquals(header.length(), longRow.length());
