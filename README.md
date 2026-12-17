@@ -2,7 +2,7 @@
 
 End-to-end pipeline: **GitHub (feature branches + Pull Requests) → CircleCI (Maven build + JUnit tests) → Docker image build → push to Docker Hub → container execution**.
 
-The application is a Java console app that registers an engineering student (name + USN), takes marks for each subject, and generates a result report with grades, total, percentage, SGPA and PASS/FAIL status.
+The application is a Java **website** (plus a console mode) that registers an engineering student (name + USN), takes marks for each subject, and generates a result report with grades, total, percentage, SGPA and PASS/FAIL status. It uses only the JDK's built-in HTTP server, so there are no extra libraries.
 
 ---
 
@@ -35,6 +35,18 @@ The application is a Java console app that registers an engineering student (nam
 - PASS / FAIL status
 - Validation: marks outside 0–100, credits outside 1–5, blank names and bad USNs are rejected
 - Printable student result report
+- **Web interface** at http://localhost:8080: add or remove subject rows, calculate the result, edit marks, print the report
+- Console modes: `--report` (sample report) and `--interactive` (type a student in the terminal)
+
+### Web pages
+
+| Method | URL | What it does |
+|---|---|---|
+| GET  | `/`        | Marks form, pre-filled with the sample student |
+| GET  | `/?new`    | Blank marks form |
+| POST | `/result`  | Calculates and shows the result report (or the form with error messages) |
+| POST | `/edit`    | Opens the form again with the submitted marks |
+| GET  | `/health`  | `{"status":"UP"}`, used by the Docker smoke test |
 
 ## 3. Project structure
 
@@ -47,9 +59,13 @@ student-management-system/
 │   │   ├── Student.java               # name, USN, list of subjects
 │   │   ├── Subject.java               # subject name, marks, credits
 │   │   ├── GradeCalculator.java       # grades, totals, percentage, SGPA, report
-│   │   └── Main.java                  # entry point (sample report / interactive mode)
+│   │   ├── WebServer.java             # website (JDK HTTP server) and its routes
+│   │   ├── WebPages.java              # HTML for the form and result pages
+│   │   ├── FormData.java              # reads and validates what was typed in the form
+│   │   └── Main.java                  # entry point (website / --report / --interactive)
 │   └── test/java/com/student/
-│       └── GradeCalculatorTest.java   # JUnit 5 tests
+│       ├── GradeCalculatorTest.java   # JUnit 5 tests for the grading logic
+│       └── WebServerTest.java         # JUnit 5 tests that call the running website
 ├── pom.xml                            # Maven build
 ├── Dockerfile                         # multi-stage image (Maven build → JRE runtime)
 ├── .dockerignore
@@ -88,7 +104,7 @@ SGPA check: (10×4 + 9×3 + 8×4 + 7×3 + 9×3) ÷ (4+3+4+3+3) = 147 ÷ 17 = **8
 
 ## 5. Automated tests (JUnit 5)
 
-`GradeCalculatorTest` has 46 test cases, including the ones from the project plan:
+There are 58 test cases: 47 in `GradeCalculatorTest` for the grading logic and 11 in `WebServerTest`, which starts the website and sends real requests to it. They include the ones from the project plan:
 
 | Test case | Input | Expected output |
 |---|---|---|
@@ -101,7 +117,7 @@ SGPA check: (10×4 + 9×3 + 8×4 + 7×3 + 9×3) ÷ (4+3+4+3+3) = 147 ÷ 17 = **8
 | Percentage calculation | 405 / 500 | 81% |
 | SGPA calculation | weighted grade points | 8.65 |
 
-It also checks every grade band boundary, pass/fail status, USN and credit validation, the report text, and the interactive input loop.
+They also check every grade band boundary, pass/fail status, USN and credit validation, the report text, the interactive input loop, and the website: the health check, the form, PASS and FAIL results, error messages for bad input, and that HTML typed into the form is escaped.
 
 ## 6. Pipeline flow
 
@@ -122,7 +138,8 @@ It also checks every grade band boundary, pass/fail status, USN and credit valid
                                    ▼
                     CircleCI job: build-and-push   (main only)
                       • docker build
-                      • smoke test: run container, check SGPA 8.65 and PASS
+                      • smoke test: console report shows SGPA 8.65 and PASS;
+                        website answers /health and calculates a result
                       • docker push → Docker Hub (:latest and :<commit-sha>)
 ```
 
@@ -136,10 +153,12 @@ It also checks every grade band boundary, pass/fail status, USN and credit valid
 
 ### Step 1 – Run locally
 ```bash
-mvn verify                                          # build + run all JUnit tests
-java -jar target/engineering-result-system.jar      # print the sample report
-java -jar target/engineering-result-system.jar --interactive   # enter your own student
+mvn verify                                                     # build + run all JUnit tests
+java -jar target/engineering-result-system.jar                 # start the website
+java -jar target/engineering-result-system.jar --report        # print the sample report
+java -jar target/engineering-result-system.jar --interactive   # type a student in the terminal
 ```
+Then open **http://localhost:8080** in a browser. Press Ctrl+C in the terminal to stop the website. To use another port, set the `PORT` environment variable (for example `PORT=9090`).
 
 ### Step 2 – Push to GitHub
 If the repository already exists, commit the new Java project on a feature branch and open a Pull Request (see Step 7). For a new repository:
@@ -192,9 +211,11 @@ Then on GitHub: **Compare & pull request** → wait for the CircleCI check ✔ �
 ### Step 8 – Run the Docker image
 ```bash
 docker pull <your-username>/student-management-app:latest
-docker run --rm <your-username>/student-management-app:latest                    # sample report
+docker run --rm -p 8080:8080 <your-username>/student-management-app:latest       # website
+docker run --rm <your-username>/student-management-app:latest --report           # sample report
 docker run --rm -it <your-username>/student-management-app:latest --interactive  # enter a student
 ```
+With the first command running, open **http://localhost:8080**.
 
 ---
 
@@ -207,11 +228,12 @@ docker run --rm -it <your-username>/student-management-app:latest --interactive 
 6. CircleCI **Tests** tab showing the passed JUnit tests
 7. CircleCI environment variables page (values hidden)
 8. Docker Hub repository with `latest` and SHA tags
-9. Container running locally and printing the result report
+9. Container running locally: the website's marks form and a result page (PASS and FAIL)
+10. The form showing error messages for invalid marks or USN
 
 ## 9. Explaining `.circleci/config.yml`
 - **`build-and-test`** uses the `cimg/openjdk:17.0` image, caches Maven dependencies (`~/.m2`), and runs `mvn verify`, which compiles the code, runs the JUnit tests and packages the jar. Surefire XML reports are uploaded so CircleCI shows each test in the Tests tab.
-- **`build-and-push`** uses `setup_remote_docker` to get a Docker engine, builds the image with two tags (`latest` and the commit SHA for traceability), runs the container and checks the report shows `SGPA 8.65` and `PASS`, then logs in with the secret token and pushes.
+- **`build-and-push`** uses `setup_remote_docker` to get a Docker engine, builds the image with two tags (`latest` and the commit SHA for traceability), runs the container's console report and checks it shows `SGPA 8.65` and `PASS`, starts the website in the container and checks `/health`, the form and a calculated result (using a `curl` container on the same network, because the job's Docker engine is remote), then logs in with the secret token and pushes.
 - **`workflows`**: `build-and-push` *requires* `build-and-test` to pass and is *filtered* to the `main` branch, so images are published only from reviewed, merged code.
 
 ## 10. Troubleshooting
@@ -223,4 +245,5 @@ docker run --rm -it <your-username>/student-management-app:latest --interactive 
 | `denied: requested access to the resource is denied` on push | Check `DOCKERHUB_USERNAME` is exact and the token has Read & Write |
 | `build-and-push` never runs | It only runs on `main`; merge the PR first |
 | Tests fail in CircleCI | Open the Tests tab to see which case failed, fix it, run `mvn verify` locally, push again |
+| Browser can't open http://localhost:8080 from Docker | Run the container with `-p 8080:8080`. Locally, check nothing else is using port 8080, or set `PORT` to another number |
 | Pipeline doesn't trigger | Make sure the project is followed in CircleCI and the config is at `.circleci/config.yml` |

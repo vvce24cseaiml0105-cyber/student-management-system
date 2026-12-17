@@ -15,6 +15,12 @@ FROM eclipse-temurin:17-jre
 WORKDIR /app
 COPY --from=build /build/target/engineering-result-system.jar app.jar
 
-# Default: print the sample result report.
-# Interactive: docker run -it <image> --interactive
+# Listen on all interfaces inside the container so -p 8080:8080 works
+ENV HOST=0.0.0.0 \
+    PORT=8080
+EXPOSE 8080
+
+# Default: website  -> docker run -p 8080:8080 <image>   then open http://localhost:8080
+# Console report     -> docker run --rm <image> --report
+# Console input      -> docker run --rm -it <image> --interactive
 ENTRYPOINT ["java", "-jar", "app.jar"]
