@@ -218,6 +218,8 @@ docker run --rm -it <your-username>/student-management-app:latest --interactive 
 | Problem | Fix |
 |---|---|
 | A PR is stuck waiting for `ci/circleci: lint-and-test` | That was the old job name. Update branch protection to require `ci/circleci: build-and-test` |
+| `build-and-push` fails at "Check Docker Hub credentials" (or `invalid reference format` on docker build) | `DOCKERHUB_USERNAME` / `DOCKERHUB_PASSWORD` are not set. Add them in CircleCI → Project Settings → Environment Variables, then rerun the workflow |
+| `release version 17 not supported` | The job is using a Java 11 image (for example CircleCI's sample config on the `circleci-project-setup` branch). Use this repo's config, which uses `cimg/openjdk:17.0` |
 | `denied: requested access to the resource is denied` on push | Check `DOCKERHUB_USERNAME` is exact and the token has Read & Write |
 | `build-and-push` never runs | It only runs on `main`; merge the PR first |
 | Tests fail in CircleCI | Open the Tests tab to see which case failed, fix it, run `mvn verify` locally, push again |

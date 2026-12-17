@@ -43,6 +43,19 @@ jobs:
       IMAGE_NAME: student-management-app
     steps:
       - checkout
+      - run:
+          name: Check Docker Hub credentials
+          command: |
+            missing=""
+            [ -z "$DOCKERHUB_USERNAME" ] && missing="$missing DOCKERHUB_USERNAME"
+            [ -z "$DOCKERHUB_PASSWORD" ] && missing="$missing DOCKERHUB_PASSWORD"
+            if [ -n "$missing" ]; then
+              echo "Missing CircleCI environment variable(s):$missing"
+              echo "Add them in CircleCI: Project Settings > Environment Variables."
+              echo "DOCKERHUB_PASSWORD must be a Docker Hub access token with Read & Write."
+              exit 1
+            fi
+            echo "Docker Hub credentials found for user $DOCKERHUB_USERNAME"
       - setup_remote_docker
       - run:
           name: Build Docker image
